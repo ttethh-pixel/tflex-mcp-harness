@@ -48,7 +48,7 @@ export function compareEdges(a,b){
   options.push({mirror,found,coverage,score});
  }
  const best=options.sort((a,b)=>b.score-a.score)[0],ratio_error=Math.abs(Math.log(b.ratio/a.ratio));
- return {...best,ratio_error,mirror_ambiguous:Math.abs(options[0].score-options[1].score)<.03,
+ return {...best,direct:options.find(option=>!option.mirror),ratio_error,mirror_ambiguous:Math.abs(options[0].score-options[1].score)<.03,
   status:ratio_error>.13||best.score<.45?'review':'candidate'};
 }
 export async function compareNative(src,found,views,a,preview){

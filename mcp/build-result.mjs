@@ -35,17 +35,3 @@ export function finishFeatures(result,drawingId,buildMode){
   return respond({...result,build_mode:buildMode},'Модель построена по чертежу. Тел — '+result.body_count+
     '. Проверенные признаки паспорта — '+result.features.length+' из '+result.features.length+'.');
 }
-
-export function finishViews(result,observation,buildMode){
-  const doc=observation?.context?.document,m=observation?.measurement;
-  if(!doc?.document_id||doc.document_id!==result.document_id||doc.revision!==result.expected_revision||
-     !result.complete||result.unavailable?.length||!Array.isArray(result.matches)||
-     !['front','top','right'].every(view=>result.matches.some(x=>x.view===view))||
-     !result.matches.every(x=>!x.ambiguous&&x.candidates?.[0]?.status==='candidate'&&!x.candidates[0].mirror_ambiguous)||
-     m?.valid!==true||m.body_count!==1||!Array.isArray(m.size_mm)||m.size_mm.length!==3||
-     ![...m.size_mm,m.volume_mm3].every(n=>Number.isFinite(n)&&n>0))return result;
-  return respond({...result,build_mode:buildMode,measurement:m,fragments:[]},
-    'Модель построена по новому паспорту. Одно тело, '+m.size_mm.map(n=>+n.toFixed(3)).join(' × ')+
-    ' мм. Выполнены обмер и сравнение контуров трёх проекций. Внутренние элементы отдельно не подтверждены.'+
-    (doc.path?'':' Документ не сохранён.'));
-}

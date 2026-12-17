@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {finishPackage,finishFeatures,finishViews} from '../mcp/build-result.mjs';
+import {finishPackage,finishFeatures} from '../mcp/build-result.mjs';
 import {router} from '../mcp/pdm/router.mjs';
 import {intent} from '../mcp/pdm/intent.mjs';
 
@@ -41,15 +41,9 @@ test('Terminal response after package verification only',()=>{
   assert.equal(changed.status,'verification_failed');
   assert.ok(!changed.terminal);
 });
-test('New passport stops after matching checks on the same drawing and revision',()=>{
+test('Feature verification stops only for the current drawing',()=>{
   const features={drawing_id:'sheet',status:'succeeded',all_checks_passed:true,geometry_valid:true,body_count:1,features:[{status:'checks_passed'}]};
   assert.ok(finishFeatures(features,'sheet','fresh').terminal);
   assert.ok(!finishFeatures(features,'other','fresh').terminal);
   assert.ok(!finishFeatures({...features,all_checks_passed:false},'sheet','fresh').terminal);
-  const model={measurement,context:{document:doc}};
-  const views={complete:true,expected_revision:4,document_id:'part',matches:['front','top','right'].map(view=>({view,candidates:[{status:'candidate'}]}))};
-  assert.ok(finishViews(views,model,'fresh').terminal);
-  assert.ok(!finishViews({...views,expected_revision:5},model,'fresh').terminal);
-  views.matches[0].ambiguous=true;
-  assert.ok(!finishViews(views,model,'fresh').terminal);
 });

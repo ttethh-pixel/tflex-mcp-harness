@@ -3,7 +3,8 @@ import './passport-preview143.mjs';
 import {namedSteppedSleeve} from './named-stepped-sleeve.mjs';
 import {namedRingPattern} from './named-ring-pattern.mjs';
 import {namedPassportStock} from './named-passport-stock.mjs';
-import {finishPackage,finishFeatures,finishViews,matchesExpected} from './build-result.mjs';
+import {operationMeasurement} from './operation-measurement.mjs';
+import {finishPackage,finishFeatures,matchesExpected} from './build-result.mjs';
 import {router,registerPdm,isPdmTool} from './pdm/router.mjs';
 import {cadStarter} from './cad-start.mjs';
 import {prepareInput} from './vision/pdf.mjs';
@@ -1017,6 +1018,7 @@ async function autoSequence(a,fromPackage=false,presentation){
         break;
       }
       parent.results.at(-1).status=result.status;
+      if(result.operation_measurement)parent.results.at(-1).operation_measurement=result.operation_measurement;
       if(result.status!=='succeeded'){failedBatchStep(parent,result,operation_id);break;}
       const after=result.context?.document;
       if(result.operation_id!==operation_id||result.id!==step.id||after?.document_id!==a.document_id||
@@ -1298,7 +1300,9 @@ async function run(args,{verifiedSectionChamfer=false,verifiedRevolution=false}=
   if(createsDrawing||createsSubsequentSheet)row.resolved_drawing_args=values;
   await record(row);unknown.add(args.operation_id);
   try{
-    const result=await post({...args,args:values,request_hash:hash,action:'run'});
+    const receipt=await post({...args,args:values,request_hash:hash,action:'run'});
+    const operation_measurement=operationMeasurement(receipt);
+    const result=operation_measurement?{...receipt,operation_measurement}:receipt;
     const pending=['running','outcome_unknown'].includes(result.status);
     await record(pending?{...row,...result}:result);
     if(!pending)unknown.delete(args.operation_id);
@@ -1815,7 +1819,7 @@ async function openSavedDrawingView(a){
     activation:{before:listed.active??null,after:readback.active??null}};
 }
 const pdm=router({data,store:drawingPassports,post,status,execute:executePackage,run});
-let activeSheet,activePackage,packageReference,lastModelMeasure;
+let activeSheet,activePackage,packageReference;
 async function runPackage(a){
   if(!uuid.test(a.operation_id||'')||(a.document_id===undefined)!==(a.expected_revision===undefined)||
      a.resume_from!==undefined&&a.document_id===undefined)throw Error('PACKAGE_TARGET_INVALID');
@@ -1919,9 +1923,7 @@ async function call(name,a={}){
   if(dsh&&result?.drawing_id&&result.status!=='failed'&&
     (name.includes('passport')||name==='tflex_vision_sweep'||vision.isVision(name)))activeSheet=result.drawing_id;
   if(dsh&&pdm.building()&&activeSheet&&!activePackage){
-    if(name==='tflex_measure'&&!a.target_ref)lastModelMeasure={drawing:activeSheet,result};
-    if(name==='tflex_compare_cad_views'&&lastModelMeasure?.drawing===activeSheet&&a.drawing_id===activeSheet)
-      return finishViews(result,lastModelMeasure.result,pdm.mode());
+
     if(name==='tflex_verify_model_features')return finishFeatures(result,activeSheet,pdm.mode());
   }
   return result;
@@ -1931,7 +1933,7 @@ async function dispatch(name,a={}){
     if(name==='tflex_build_cad_package'){
       const next=mutationQueue.then(()=>runPackage(a));mutationQueue=next.catch(()=>{});return next;
     }
-    if(vision.isVision(name))return vision.runVision(drawingPassports,name,a,previewModel);
+    if(vision.isVision(name))return vision.runVision(drawingPassports,name,a,previewModel,false,()=>post({action:'measure'}));
     if(name==='tflex_tesseract_check'&&optionalOcrDisabled)throw Error('OPTIONAL_OCR_DISABLED: используйте вырезку и уточнение оператора');
     if(disabled.has(name))throw Error('Use tflex_vision_sweep in Harness');
     if(name==='tflex_vision_sweep'&&a.action==='detail'){
@@ -1944,7 +1946,7 @@ async function dispatch(name,a={}){
     if(name==='tflex_tesseract_check')return raster.secondOpinion(drawingPassports,a);
     if(name==='tflex_prepare_drawing_passport'){
       if(a.ocr_engine&&a.ocr_engine!=='model')throw Error('Harness uses model vision only');
-      lastModelMeasure=undefined;activePackage=undefined;packageReference=undefined;
+      activePackage=undefined;packageReference=undefined;
       const ctx=await pdm.begin(a);
       if(ctx.stop){
         if(ctx.stop.route==='standalone')activeSheet=undefined;

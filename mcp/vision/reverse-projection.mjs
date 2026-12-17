@@ -1,6 +1,7 @@
 const planes={front:'XZ',back:'XZ',top:'XY',bottom:'XY',left:'YZ',right:'YZ'};
 const minCoverage=.85;
 const maxAspectError=.05;
+const maxUnmatchedRun=11;
 
 function compareSize(expected,observation,documentId,revision){
   const document=observation?.context?.document,m=observation?.measurement;
@@ -39,10 +40,11 @@ export function reverseProjection({approved,ir,sourceViews,request,comparison,ob
     }
     usedIds.add(id);
     usedPlanes.add(plane);
-    const {found,coverage}=candidate.direct;
-    const pass=found>=minCoverage&&coverage>=minCoverage&&candidate.ratio_error<=maxAspectError;
+    const {found,coverage,largest_missing_px,largest_extra_px}=candidate.direct;
+    const pass=found>=minCoverage&&coverage>=minCoverage&&candidate.ratio_error<=maxAspectError&&
+      largest_missing_px<=maxUnmatchedRun&&largest_extra_px<=maxUnmatchedRun;
     checks.push({...row,status:pass?'verified':'inconsistent',...(!pass&&{code:'PROJECTION_CONTOUR_MISMATCH'}),
-      missing_fraction:1-coverage,extra_fraction:1-found,aspect_error:candidate.ratio_error});
+      missing_fraction:1-coverage,extra_fraction:1-found,largest_missing_px,largest_extra_px,aspect_error:candidate.ratio_error});
   }
   const insufficient=dimensions.status==='insufficient'||!comparison.complete||usedPlanes.size!==3||
     checks.some(check=>check.status==='insufficient');
@@ -50,6 +52,6 @@ export function reverseProjection({approved,ir,sourceViews,request,comparison,ob
     status:dimensions.status==='inconsistent'||checks.some(check=>check.status==='inconsistent')?
       'inconsistent':insufficient?'insufficient':'verified',
     scope:'native_extents_and_visible_contours',dimensions,checks,
-    limits:{required_planes:3,min_coverage_each_direction:minCoverage,max_log_aspect_error:maxAspectError,raster_tolerance_px:2}
+    limits:{required_planes:3,min_coverage_each_direction:minCoverage,max_log_aspect_error:maxAspectError,raster_tolerance_px:2,max_unmatched_component_px:maxUnmatchedRun}
   };
 }

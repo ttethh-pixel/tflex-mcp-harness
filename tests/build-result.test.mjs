@@ -41,9 +41,10 @@ test('Terminal response after package verification only',()=>{
   assert.equal(changed.status,'verification_failed');
   assert.ok(!changed.terminal);
 });
-test('Feature verification stops only for the current drawing',()=>{
+test('Feature verification leaves projection and saving stages available',()=>{
   const features={drawing_id:'sheet',status:'succeeded',all_checks_passed:true,geometry_valid:true,body_count:1,features:[{status:'checks_passed'}]};
-  assert.ok(finishFeatures(features,'sheet','fresh').terminal);
+  assert.ok(!finishFeatures(features,'sheet','fresh').terminal);
+  assert.match(finishFeatures(features,'sheet','fresh').instruction,/tflex_compare_cad_views/);
   assert.ok(!finishFeatures(features,'other','fresh').terminal);
   assert.ok(!finishFeatures({...features,all_checks_passed:false},'sheet','fresh').terminal);
 });

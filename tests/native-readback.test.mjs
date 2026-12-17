@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {edges,compareEdges} from '../mcp/vision/compare.mjs';
 import {reverseProjection} from '../mcp/vision/reverse-projection.mjs';
 import {operationMeasurement} from '../mcp/operation-measurement.mjs';
 
@@ -11,7 +12,7 @@ function input(){
     ir:{size_mm:dimensions,frames:['XZ','XY','YZ'].map((axes,i)=>({view_id:views[i],axes:[...axes]}))},
     request:views.map(view=>({view,view_id:view})),
     comparison:{document_id:'native',expected_revision:3,complete:true,matches:views.map(view=>({
-      view,candidates:[{view_id:view,direct:{found:1,coverage:1},ratio_error:0}]}))},
+      view,candidates:[{view_id:view,direct:{found:1,coverage:1,largest_missing_px:0,largest_extra_px:0},ratio_error:0}]}))},
     observation:{context:{document:{document_id:'native',revision:3}},
       measurement:{valid:true,body_count:1,size_mm:dimensions}}};
 }
@@ -66,4 +67,41 @@ test('Operation readback keeps actual quantities, deltas, mismatch and missing p
   receipt.checks=[];
   assert.equal(operationMeasurement(receipt).status,'no_valid_solid_measurement');
   assert.equal(operationMeasurement({...receipt,status:'outcome_unknown'}),undefined);
+});
+test('A lost small bore fails even when a large perimeter satisfies global overlap',()=>{
+  function sheet(hole){
+    const width=400,height=260;
+    const data=Buffer.alloc(width*height*4,255);
+    for(let y=20;y<=240;y++)for(let x=20;x<=380;x++){
+      const r=Math.hypot(x-200,y-130);
+      if(x===20||x===380||y===20||y===240||hole&&Math.abs(r-14)<.8)
+        data.fill(0,4*(y*width+x),4*(y*width+x)+3);
+    }
+    return edges({width,height,data},[0,0,width,height]);
+  }
+  for(const missing of [true,false]){
+    const fixture=input();
+    const score=compareEdges(sheet(missing),sheet(!missing));
+    assert(score.direct.found>.85&&score.direct.coverage>.85);
+    fixture.comparison.matches[1].candidates[0]={view_id:'top',...score};
+    const actual=reverseProjection(fixture);
+    assert.equal(actual.status,'inconsistent');
+    assert.ok(actual.checks[1][missing?'largest_missing_px':'largest_extra_px']>11);
+  }
+});
+test('Smooth native face shading is not classified as a contour',()=>{
+  const width=320,height=200;
+  const image=new Uint8Array(width*height*4).fill(255);
+  const drawing=new Uint8Array(image);
+  for(let y=15;y<=185;y++)for(let x=15;x<=305;x++){
+    const k=4*(y*width+x);
+    const gray=188+Math.floor(x/14);
+    image.fill(gray,k,k+3);
+    if(x===15||x===305||y===15||y===185)drawing.fill(0,k,k+3);
+  }
+  const box=[0,0,width,height];
+  const score=compareEdges(edges({width,height,data:drawing},box),
+    edges({width,height,data:image},box,[],{rendered:true}));
+  assert.equal(score.direct.largest_extra_px,0);
+  assert.equal(score.direct.largest_missing_px,0);
 });

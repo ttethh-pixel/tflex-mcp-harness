@@ -32,6 +32,6 @@ export function finishFeatures(result,drawingId,buildMode){
   if(!drawingId||result.drawing_id!==drawingId||result.status!=='succeeded'||
      !result.all_checks_passed||!result.geometry_valid||!result.features?.length||
      !result.features.every(row=>row.status==='checks_passed'))return result;
-  return respond({...result,build_mode:buildMode},'Модель построена по чертежу. Тел — '+result.body_count+
-    '. Проверенные признаки паспорта — '+result.features.length+' из '+result.features.length+'.');
+  return {...result,build_mode:buildMode,
+    instruction:'Признаки подтверждены. Если обратной сверки текущей ревизии ещё не было, вызови tflex_compare_cad_views. При запросе на файл сохрани новый GRB и отдельно проверь его после переоткрытия.'};
 }

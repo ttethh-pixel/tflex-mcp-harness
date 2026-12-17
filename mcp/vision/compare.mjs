@@ -8,12 +8,12 @@ export function edges(src,box,mask=[],{rendered=false}={}){
  for(let j=0;j<h;j++)for(let i=0;i<w;i++){
   const k=4*((y+j)*width+x+i);
   if(rendered){
-   if(i<2||j<2||i+2>=w||j+2>=h)continue;
-   const horizontal=8,vertical=8*width;
+   if(i===0||j===0||i+1===w||j+1===h)continue;
+   const horizontal=4,vertical=4*width;
    for(let channel=0;channel<3;channel++){
     const c=k+channel;
-    if(Math.max(Math.abs(data[c-horizontal]-data[c+horizontal]),
-      Math.abs(data[c-vertical]-data[c+vertical]))>=22){m[j*w+i]=1;break;}
+    if(Math.max(data[c-horizontal],data[c+horizontal],
+      data[c-vertical],data[c+vertical])-data[c]>=22){m[j*w+i]=1;break;}
    }
   }else if(Math.min(data[k],data[k+1],data[k+2])<198)m[j*w+i]=1;
  }

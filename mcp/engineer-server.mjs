@@ -798,7 +798,8 @@ async function workflowRun(a,{expectedSourceSha256,outerOperationId}={}){
       }
       const child=childUuid(a.operation_id,step.key);parent.children.push(child);await record(parent);
       const result=await run({id:step.id,args,operation_id:child,document_id:a.document_id,expected_revision:context.document.revision});
-      parent.results.push({key:step.key,operation_id:child,status:result.status});
+      parent.results.push({key:step.key,operation_id:child,status:result.status,
+        ...(result.operation_measurement&&{operation_measurement:result.operation_measurement})});
       if(result.status!=='succeeded'){failedBatchStep(parent,result,child);break;}
       knownRevision=result.context.document.revision;
       refs[step.key]=result.created_ref;
@@ -1019,6 +1020,9 @@ async function autoSequence(a,fromPackage=false,presentation){
       }
       parent.results.at(-1).status=result.status;
       if(result.operation_measurement)parent.results.at(-1).operation_measurement=result.operation_measurement;
+      const childMeasurements=result.results?.filter(row=>row.operation_measurement)
+        .map(({key,operation_id,operation_measurement})=>({key,operation_id,operation_measurement}));
+      if(childMeasurements?.length)parent.results.at(-1).operation_measurements=childMeasurements;
       if(result.status!=='succeeded'){failedBatchStep(parent,result,operation_id);break;}
       const after=result.context?.document;
       if(result.operation_id!==operation_id||result.id!==step.id||after?.document_id!==a.document_id||
